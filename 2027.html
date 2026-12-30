@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>MEC Spring 2027 每周课表</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f3f4f6;
+        --surface: #ffffff;
+        --surface-2: #f8f9fa;
+        --ink: #111827;
+        --ink-2: #4b5563;
+        --ink-3: #8a94a3;
+        --line: #d3d9e2;
+        --line-soft: #e3e7ee;
+        --head-bg: #e5e8ec;
+        --axis-bg: #eef0f3;
+        --navy: #173a6e;
+        --navy-ink: #ffffff;
+        --chevron: #9aa3af;
+        --today-tint: rgba(23, 58, 110, .055);
+        --off-tint: rgba(17, 24, 39, .028);
+        --break-tint: rgba(37, 107, 53, .07);
+        --final-tint: rgba(156, 43, 43, .06);
+        --note-bg: #fdf6e3;
+        --note-line: #ecd9a0;
+        --note-ink: #6b5310;
+        --tag-off: #6b7280;
+        --tag-off-strong: #b42318;
+        --tag-swap-bg: #fdeeda;
+        --tag-swap-ink: #92580a;
+        --tag-break-ink: #256b35;
+        --tag-final-ink: #9c2b2b;
+        --block-ink: #111827;
+        --hour: 72px;
+        --axis: 54px;
+        /* course block colors, as in Schedule Builder */
+        --b-mth: #b9e4c9;  --b-art: #dcb9ec;  --b-engl: #93d2d4;
+        --b-fs: #f7e8a0;   --b-pa: #a9cdf0;   --b-lib: #f4bcbc;
+        --d-mth: #2e9e5b;  --d-art: #9b4dca;  --d-engl: #14919b;
+        --d-fs: #c9a227;   --d-pa: #2f7fd0;   --d-lib: #d95f5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111418;
+          --surface: #1a1f27;
+          --surface-2: #202833;
+          --ink: #e8edf5;
+          --ink-2: #a7b3c6;
+          --ink-3: #6e7c92;
+          --line: #333d4d;
+          --line-soft: #28313f;
+          --head-bg: #242c38;
+          --axis-bg: #202833;
+          --navy: #2b5296;
+          --chevron: #5f6d80;
+          --today-tint: rgba(122, 165, 232, .09);
+          --off-tint: rgba(255, 255, 255, .025);
+          --break-tint: rgba(127, 208, 142, .08);
+          --final-tint: rgba(242, 154, 154, .07);
+          --note-bg: #2e2812;
+          --note-line: #574a1c;
+          --note-ink: #ecd9a0;
+          --tag-off: #8a96ab;
+          --tag-off-strong: #f29a9a;
+          --tag-swap-bg: #3d2c10;
+          --tag-swap-ink: #f0b45a;
+          --tag-break-ink: #7fd08e;
+          --tag-final-ink: #f29a9a;
+          --block-ink: #f3f6fb;
+          --b-mth: #1f4d33;  --b-art: #4b2a63;  --b-engl: #155e63;
+          --b-fs: #5c4d12;   --b-pa: #1e4470;   --b-lib: #5e2a2a;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+        overflow-x: clip;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 14px 40px; }
+      [hidden] { display: none !important; }
+
+      /* ---------- header ---------- */
+      .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+      .head h1 { font-size: 21px; margin: 0; letter-spacing: .01em; }
+      .head .meta { color: var(--ink-2); font-size: 13.5px; }
+      .head .meta b { color: var(--ink); font-weight: 600; }
+
+      /* ---------- week nav: arrows + date range, Schedule Builder style ---------- */
+      .nav { display: flex; align-items: center; gap: 2px; margin: 8px 0 10px; }
+      .nav button {
+        appearance: none; border: 0; background: none; font: inherit;
+        color: var(--chevron); cursor: pointer; flex: none;
+        width: 48px; height: 52px; padding: 0; border-radius: 8px;
+        font-size: 36px; line-height: 1; font-weight: 300;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .nav button.edge { font-size: 25px; letter-spacing: -3px; width: 44px; }
+      .nav button:hover:not(:disabled) { color: var(--navy); background: var(--surface); }
+      .nav button:disabled { opacity: .28; cursor: default; }
+      .nav button:focus-visible, .jump:focus-visible {
+        outline: 3px solid var(--navy); outline-offset: 1px;
+      }
+      .week-label { flex: 1; text-align: center; min-width: 0; }
+      .week-label .wk { font-size: 18px; font-weight: 700; line-height: 1.3; }
+      .week-label .wk .now-tag {
+        display: inline-block; margin-left: 7px; padding: 1px 8px; border-radius: 999px;
+        background: var(--navy); color: var(--navy-ink); font-size: 12px; font-weight: 700; vertical-align: 2px;
+      }
+      .week-label .range { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+      /* ---------- calendar ---------- */
+      .cal {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+        overflow: hidden;
+      }
+      .cal-head, .cal-body {
+        display: grid;
+        grid-template-columns: var(--axis) repeat(7, minmax(0, 1fr));
+      }
+      .cal-head { background: var(--head-bg); border-bottom: 1px solid var(--line); }
+      .day-head {
+        text-align: center; padding: 7px 2px 6px; border-left: 1px solid var(--line-soft);
+        min-width: 0;
+      }
+      .day-head .dow { font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+      .day-head .dow .zh { font-weight: 600; color: var(--ink-2); font-size: 12px; }
+      .day-head .date { font-size: 12px; color: var(--ink-2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+      .day-head .tag {
+        display: block; margin-top: 2px; min-height: 16px;
+        font-size: 10.5px; font-weight: 700; line-height: 1.25; color: var(--tag-off);
+      }
+      .day-head .tag .short { display: none; }
+      .day-head .tag.off-strong { color: var(--tag-off-strong); }
+      .day-head .tag.swap { color: var(--tag-swap-ink); }
+      .day-head .tag.swap .pill {
+        background: var(--tag-swap-bg); border-radius: 3px; padding: 0 5px;
+      }
+      .day-head .tag.break { color: var(--tag-break-ink); }
+      .day-head .tag.final { color: var(--tag-final-ink); }
+      .day-head .tag.last { color: var(--tag-swap-ink); }
+      .day-head.today { background: var(--navy); color: var(--navy-ink); }
+      .day-head.today .dow .zh, .day-head.today .date, .day-head.today .tag { color: var(--navy-ink); opacity: .92; }
+
+      .cal-body { height: calc(var(--hour) * 8); }
+      .axis { position: relative; background: var(--axis-bg); }
+      .axis span {
+        position: absolute; right: 8px; transform: translateY(-50%);
+        font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums;
+      }
+      .axis span:first-child { transform: translateY(3px); }
+      .axis span:last-child { transform: translateY(calc(-100% - 3px)); }
+      .cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-column: 2 / 9; }
+      .col {
+        position: relative; border-left: 1px solid var(--line-soft); min-width: 0;
+        background-image: linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
+        background-size: 100% var(--hour);
+      }
+      .col.off { background-color: var(--off-tint); }
+      .col.break { background-color: var(--break-tint); }
+      .col.final { background-color: var(--final-tint); }
+      .col.today { background-color: var(--today-tint); box-shadow: inset 2px 0 0 var(--navy), inset -2px 0 0 var(--navy); }
+
+      .block {
+        position: absolute; left: 3px; right: 3px; border-radius: 5px;
+        padding: 4px; text-align: center; overflow: hidden;
+        color: var(--block-ink); border: 1px solid rgba(17, 24, 39, .10);
+      }
+      .block .code { font-size: 15px; font-weight: 700; line-height: 1.15; }
+      .block .lec { font-size: 10.5px; letter-spacing: .06em; opacity: .72; line-height: 1.25; }
+      .block .room { font-size: 11.5px; line-height: 1.25; margin-top: 1px; overflow-wrap: break-word; }
+      .block .room .short { display: none; }
+      .block .time { font-size: 11px; line-height: 1.25; margin-top: 1px; opacity: .85; font-variant-numeric: tabular-nums; }
+      .block.mth { background: var(--b-mth); }
+      .block.art { background: var(--b-art); }
+      .block.engl { background: var(--b-engl); }
+      .block.fs { background: var(--b-fs); }
+      .block.pa { background: var(--b-pa); }
+
+      /* online-course notes under the grid, as in the screenshot */
+      .online-notes {
+        border-top: 1px solid var(--line); padding: 11px 14px 12px; text-align: center;
+        font-size: 14.5px;
+      }
+      .online-notes p { margin: 3px 0; }
+      .online-notes .chip {
+        display: inline-block; padding: 0 7px; border-radius: 4px; font-weight: 700;
+        color: var(--block-ink);
+      }
+      .online-notes .chip.lib { background: var(--b-lib); }
+      .online-notes .chip.pa { background: var(--b-pa); }
+      .online-notes .info { color: var(--ink-2); margin-right: 5px; }
+
+      /* ---------- this week's exceptions ---------- */
+      .week-notes {
+        margin-top: 10px; background: var(--note-bg); border: 1px solid var(--note-line);
+        border-radius: 8px; padding: 9px 14px; color: var(--note-ink); font-size: 14px;
+      }
+      .week-notes ul { margin: 0; padding: 0; list-style: none; }
+      .week-notes li { padding: 2px 0; }
+      .week-notes li b { font-variant-numeric: tabular-nums; }
+
+      /* ---------- sections below ---------- */
+      section { margin-top: 28px; }
+      section h2 { font-size: 16.5px; margin: 0 0 11px; }
+      .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 9px; }
+      .legend .item {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+        padding: 11px 14px; display: flex; gap: 11px; align-items: flex-start;
+      }
+      .dot { width: 14px; height: 14px; border-radius: 4px; margin-top: 4px; flex: none; }
+      .legend .code { font-weight: 800; font-size: 15.5px; }
+      .legend .name { color: var(--ink-2); font-size: 13.5px; margin-left: 7px; }
+      .legend .when { font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+      .legend .where { font-size: 13.5px; color: var(--ink-2); }
+
+      .dates { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+      .jump {
+        appearance: none; border: 0; background: none; font: inherit; color: var(--ink);
+        width: 100%; text-align: left; cursor: pointer; min-height: 52px;
+        display: flex; align-items: center; gap: 13px; padding: 10px 15px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .jump:last-child { border-bottom: 0; }
+      .jump:hover { background: var(--surface-2); }
+      .jump .d { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 116px; }
+      .jump .t { flex: 1; font-size: 14.5px; }
+      .jump .go { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+      .jump .tag { font-size: 12px; font-weight: 700; border-radius: 4px; padding: 2px 8px; white-space: nowrap; }
+      .tag.off    { background: var(--head-bg);      color: var(--ink-2); }
+      .tag.swap   { background: var(--tag-swap-bg);  color: var(--tag-swap-ink); }
+      .tag.break  { background: var(--break-tint);   color: var(--tag-break-ink); }
+      .tag.final  { background: var(--final-tint);   color: var(--tag-final-ink); }
+      .tag.last   { background: var(--tag-swap-bg);  color: var(--tag-swap-ink); }
+
+      .foot { margin-top: 24px; color: var(--ink-3); font-size: 13px; }
+
+      /* ---------- tablet ---------- */
+      @media (max-width: 900px) {
+        :root { --axis: 44px; --hour: 74px; }
+        .block .code { font-size: 13px; }
+        .block .room { font-size: 11px; }
+        .block .room .long { display: none; }
+        .block .room .short { display: inline; }
+        .block .time { font-size: 10.5px; }
+        .day-head .dow .zh { display: none; }
+      }
+
+      /* ---------- phone: 7 columns still fit, no sideways scroll ---------- */
+      @media (max-width: 700px) {
+        :root { --axis: 36px; --hour: 68px; }
+        .wrap { padding: 12px 8px 34px; }
+        .head h1 { font-size: 19px; }
+        .head .meta { font-size: 12.5px; }
+        .nav button { width: 40px; height: 48px; font-size: 32px; }
+        .nav button.edge { width: 34px; font-size: 21px; }
+        .week-label .wk { font-size: 16.5px; }
+        .week-label .range { font-size: 12.5px; }
+        .day-head { padding: 6px 1px 5px; }
+        .day-head .dow { font-size: 12px; }
+        .day-head .date { font-size: 10.5px; }
+        .day-head .tag { font-size: 9px; min-height: 21px; line-height: 1.15; }
+        .day-head .tag .long { display: none; }
+        .day-head .tag .short { display: inline; }
+        .day-head .tag.swap .pill { padding: 0 3px; }
+        .axis span { right: 5px; font-size: 10.5px; }
+        .block { left: 2px; right: 2px; padding: 4px 2px; border-radius: 4px; }
+        .block .code { font-size: 11px; line-height: 1.15; }
+        .block .code .subj, .block .code .num { display: block; }
+        .block .lec { display: none; }
+        .block .room { font-size: 9.5px; line-height: 1.25; letter-spacing: -.02em; }
+        .block .room .long { display: none; }
+        .block .room .short { display: inline; }
+        .block .time { font-size: 9.5px; line-height: 1.25; }
+        .online-notes { font-size: 13.5px; padding: 10px 8px 11px; }
+        .week-notes { font-size: 13.5px; padding: 8px 12px; }
+        .legend { grid-template-columns: 1fr; }
+        .jump { gap: 9px; padding: 10px 12px; flex-wrap: wrap; }
+        .jump .d { min-width: 0; }
+        .jump .go { display: none; }
+      }
+      @media print {
+        .nav, .jump .go { display: none; }
+        body { background: #fff; }
+        .block, .cal-head, .axis, .online-notes .chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="head">
+        <h1>Spring 2027 每周课表</h1>
+        <span class="meta">Medgar Evers College · <b>15 学分 · 6 门课</b> · 1月28日 – 5月27日</span>
+      </div>
+
+      <nav class="nav" aria-label="按周切换">
+        <button id="firstBtn" class="edge" type="button" aria-label="第一周">|‹</button>
+        <button id="prevBtn" type="button" aria-label="上一周">‹</button>
+        <div class="week-label" aria-live="polite">
+          <div class="wk" id="weekTitle">第 1 周</div>
+          <div class="range" id="weekRange"></div>
+        </div>
+        <button id="nextBtn" type="button" aria-label="下一周">›</button>
+        <button id="lastBtn" class="edge" type="button" aria-label="最后一周">›|</button>
+      </nav>
+
+      <div class="cal" id="cal">
+        <div class="cal-head" id="calHead"></div>
+        <div class="cal-body">
+          <div class="axis" aria-hidden="true">
+            <span style="top:0%">8 am</span>
+            <span style="top:12.5%">9 am</span>
+            <span style="top:25%">10 am</span>
+            <span style="top:37.5%">11 am</span>
+            <span style="top:50%">12 pm</span>
+            <span style="top:62.5%">1 pm</span>
+            <span style="top:75%">2 pm</span>
+            <span style="top:87.5%">3 pm</span>
+            <span style="top:100%">4 pm</span>
+          </div>
+          <div class="cols" id="cols"></div>
+        </div>
+        <div class="online-notes">
+          <p><span class="info" aria-hidden="true">ⓘ</span><span class="chip lib">LIB 100</span> 线上异步 · 无固定上课时间，本周内自己安排完成</p>
+          <p><span class="info" aria-hidden="true">ⓘ</span><span class="chip pa">PA 103</span> 线上同步 · 周六 8:30 – 11:10</p>
+        </div>
+      </div>
+
+      <div class="week-notes" id="weekNotes" hidden></div>
+
+      <section aria-labelledby="legendH">
+        <h2 id="legendH">全部课程</h2>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section aria-labelledby="datesH">
+        <h2 id="datesH">重要日期</h2>
+        <div class="dates" id="dates"></div>
+      </section>
+
+      <p class="foot">用顶部左右箭头按周翻看整个学期，点重要日期可跳到那一周。没课、调课、春假和期末周都标在对应日期上。</p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- course data (verified) ---------- */
+        /* start/end in minutes from midnight; grid runs 8:00–16:00 */
+        var COURSES = {
+          mth:  { code: "MTH 136",  subj: "MTH",  num: "136", name: "中级代数与三角",
+                  start: 540, end: 640, time: "9:00 – 10:40",
+                  roomLong: "Academic Complex One Rm C05", roomShort: "Acad Com 1 C05",
+                  room: "Acad Com 1 · C05", days: "周一 / 周三" },
+          engl: { code: "ENGL 112", subj: "ENGL", num: "112", name: "大学英语 I",
+                  start: 780, end: 916, time: "13:00 – 15:16",
+                  roomLong: "Bedford Building Rm 2037", roomShort: "Bedford 2037",
+                  room: "Bedford 2037", days: "周一 / 周三" },
+          art:  { code: "ART 100",  subj: "ART",  num: "100", name: "世界艺术导论",
+                  start: 570, end: 645, time: "9:30 – 10:45",
+                  roomLong: "Bedford Building Rm 1009", roomShort: "Bedford 1009",
+                  room: "Bedford 1009", days: "周二 / 周四" },
+          fs:   { code: "FS 101",   subj: "FS",   num: "101", name: "新生研讨课 I",
+                  start: 750, end: 825, time: "12:30 – 13:45",
+                  roomLong: "Bedford Building Rm 2008", roomShort: "Bedford 2008",
+                  room: "Bedford 2008", days: "周二 / 周四" },
+          pa:   { code: "PA 103",   subj: "PA",   num: "103", name: "公共服务与行政导论",
+                  start: 510, end: 670, time: "8:30 – 11:10",
+                  roomLong: "Online · 线上同步", roomShort: "Online 线上",
+                  room: "线上同步", days: "周六" },
+          lib:  { code: "LIB 100",  subj: "LIB",  num: "100", name: "图书馆与研究方法",
+                  start: null, end: null, time: "无固定时间",
+                  roomLong: "Online · 线上异步", roomShort: "Online 线上",
+                  room: "线上异步", days: "每周自定" }
+        };
+        /* regular schedule by weekday: 0=Sun … 6=Sat */
+        var SCHEDULE = {
+          0: [], 1: ["mth", "engl"], 2: ["art", "fs"], 3: ["mth", "engl"],
+          4: ["art", "fs"], 5: [], 6: ["pa"]
+        };
+        var GRID_START = 480, GRID_SPAN = 480; /* 8:00–16:00 */
+
+        /* ---------- semester bounds ---------- */
+        function d(y, m, day) { return new Date(y, m - 1, day); }
+        var SEM_START = d(2027, 1, 28);   /* Thu, first class day */
+        var LAST_CLASS = d(2027, 5, 20);  /* Thu, last class day */
+        var SEM_END = d(2027, 5, 27);     /* Thu, finals end */
+        var FIRST_SUNDAY = d(2027, 1, 24);
+        var TOTAL_WEEKS = 18;             /* Sun 1/24 … week of Sun 5/23 */
+        var BREAK_START = d(2027, 4, 21), BREAK_END = d(2027, 4, 29);
+        var FINAL_START = d(2027, 5, 21);
+
+        /* special single days: key = yyyy-m-d */
+        var SPECIAL = {
+          "2027-2-6":  { kind: "off-strong", note: "没课，PA 103 这天不上" },
+          "2027-2-12": { kind: "off-strong", note: "学校关闭（这天本来也没课）" },
+          "2027-2-15": { kind: "off-strong", note: "学校关闭，MTH 136、ENGL 112 都不上" },
+          "2027-3-10": { kind: "off-strong", note: "没课，MTH 136、ENGL 112 都不上" },
+          "2027-3-11": { kind: "swap", follow: 3, tagLong: "调课 · 按周三课表", tagShort: "调课",
+                         note: "调课，按周三课表：上 MTH 136、ENGL 112；ART 100、FS 101 不上" },
+          "2027-3-30": { kind: "swap", follow: 1, tagLong: "调课 · 按周一课表", tagShort: "调课",
+                         note: "调课，按周一课表：上 MTH 136、ENGL 112；ART 100、FS 101 不上" },
+          "2027-5-17": { kind: "off-strong", note: "没课，MTH 136、ENGL 112 都不上" },
+          "2027-5-20": { kind: "last", tagLong: "最后上课日", tagShort: "结课日",
+                         note: "最后上课日，之后进入期末考试周" }
+        };
+
+        var DOW_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        var DOW_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+        var MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        function key(date) { return date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate(); }
+        function fmtZh(date) { return (date.getMonth() + 1) + "月" + date.getDate() + "日"; }
+        function fmtEn(date) { return MON_EN[date.getMonth()] + " " + date.getDate(); }
+        function addDays(date, n) { var t = new Date(date); t.setDate(t.getDate() + n); return t; }
+        function sameDay(a, b) { return key(a) === key(b); }
+        function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+        /* What happens on a given date.
+           Returns {classes[], tagLong, tagShort, tagKind, colKind, note, span}
+           span marks week-level notes: "pre" | "break" | "final" | "post". */
+        function dayInfo(date) {
+          var dow = date.getDay();
+          if (date < SEM_START)
+            return { classes: [], tagLong: "No Classes", tagShort: "No Classes",
+                     tagKind: "off", colKind: "off", note: "", span: "pre" };
+          if (date > SEM_END)
+            return { classes: [], tagLong: "No Classes", tagShort: "No Classes",
+                     tagKind: "off", colKind: "off", note: "", span: "post" };
+          if (date >= BREAK_START && date <= BREAK_END)
+            return { classes: [], tagLong: "Spring Break", tagShort: "春假",
+                     tagKind: "break", colKind: "break", note: "", span: "break" };
+          if (date >= FINAL_START)
+            return { classes: [], tagLong: "期末考试", tagShort: "期末",
+                     tagKind: "final", colKind: "final", note: "", span: "final" };
+          var sp = SPECIAL[key(date)];
+          if (sp) {
+            if (sp.kind === "swap")
+              return { classes: SCHEDULE[sp.follow].slice(), tagLong: sp.tagLong,
+                       tagShort: sp.tagShort, tagKind: "swap", colKind: "swap",
+                       note: sp.note, span: "" };
+            if (sp.kind === "last")
+              return { classes: SCHEDULE[dow].slice(), tagLong: sp.tagLong,
+                       tagShort: sp.tagShort, tagKind: "last", colKind: "class",
+                       note: sp.note, span: "" };
+            return { classes: [], tagLong: "No Classes", tagShort: "No Classes",
+                     tagKind: "off-strong", colKind: "off", note: sp.note, span: "" };
+          }
+          var regular = SCHEDULE[dow].slice();
+          if (regular.length === 0)
+            return { classes: [], tagLong: "No Classes", tagShort: "No Classes",
+                     tagKind: "off", colKind: "off", note: "", span: "" };
+          return { classes: regular, tagLong: "", tagShort: "",
+                   tagKind: "", colKind: "class", note: "", span: "" };
+        }
+
+        var SPAN_NOTES = {
+          pre:   "1月28日周四开学，之前没课",
+          break: "4月21日 – 4月29日 Spring Break，全部课程不上",
+          final: "5月21日 – 5月27日期末考试周，无常规课表，按各科考试安排",
+          post:  "5月27日之后学期结束"
+        };
+
+        /* ---------- state ---------- */
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        function weekIndexOf(date) {
+          /* UTC day numbers, so DST shifts can't push a Sunday into the prior week */
+          var a = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+          var b = Date.UTC(FIRST_SUNDAY.getFullYear(), FIRST_SUNDAY.getMonth(), FIRST_SUNDAY.getDate());
+          return Math.floor(Math.round((a - b) / 86400000) / 7);
+        }
+        var currentWeek = Math.min(Math.max(weekIndexOf(today), 0), TOTAL_WEEKS - 1);
+        var viewWeek = currentWeek;
+        var semesterLive = today >= addDays(FIRST_SUNDAY, 0) && today <= SEM_END;
+
+        /* ---------- render ---------- */
+        var calHead = document.getElementById("calHead");
+        var cols = document.getElementById("cols");
+        var weekTitle = document.getElementById("weekTitle");
+        var weekRange = document.getElementById("weekRange");
+        var weekNotes = document.getElementById("weekNotes");
+        var firstBtn = document.getElementById("firstBtn");
+        var prevBtn = document.getElementById("prevBtn");
+        var nextBtn = document.getElementById("nextBtn");
+        var lastBtn = document.getElementById("lastBtn");
+
+        function blockHtml(id, date) {
+          var c = COURSES[id];
+          var top = (c.start - GRID_START) / GRID_SPAN * 100;
+          var height = (c.end - c.start) / GRID_SPAN * 100;
+          var label = DOW_ZH[date.getDay()] + " " + c.code + " " + c.name + " " +
+                      c.time + " " + c.room;
+          return '<div class="block ' + id + '" role="img" aria-label="' + esc(label) + '"' +
+            ' title="' + esc(label) + '"' +
+            ' style="top:' + top.toFixed(3) + "%;height:" + height.toFixed(3) + '%">' +
+            '<div class="code"><span class="subj">' + c.subj + '</span> <span class="num">' + c.num + "</span></div>" +
+            '<div class="lec">LEC</div>' +
+            '<div class="room"><span class="long">' + esc(c.roomLong) + '</span>' +
+            '<span class="short">' + esc(c.roomShort) + "</span></div>" +
+            '<div class="time">' + c.time + "</div></div>";
+        }
+
+        function render() {
+          var sunday = addDays(FIRST_SUNDAY, viewWeek * 7);
+          var saturday = addDays(sunday, 6);
+          weekTitle.innerHTML = "第 " + (viewWeek + 1) + " 周 · 共 " + TOTAL_WEEKS + " 周" +
+            (viewWeek === currentWeek && semesterLive ? '<span class="now-tag">本周</span>' : "");
+          weekRange.textContent =
+            fmtZh(sunday) + " " + DOW_ZH[0] + " – " + fmtZh(saturday) + " " + DOW_ZH[6] +
+            " · " + fmtEn(sunday) + " – " + fmtEn(saturday) + ", 2027";
+          firstBtn.disabled = prevBtn.disabled = viewWeek === 0;
+          nextBtn.disabled = lastBtn.disabled = viewWeek === TOTAL_WEEKS - 1;
+
+          var head = '<div class="corner" aria-hidden="true"></div>';
+          var body = "";
+          var notes = [];
+          var seenSpan = {};
+          for (var i = 0; i < 7; i++) {
+            var date = addDays(sunday, i);
+            var info = dayInfo(date);
+            var isToday = sameDay(date, today);
+
+            var tagInner = info.tagLong
+              ? '<span class="long">' + esc(info.tagLong) + '</span>' +
+                '<span class="short">' + esc(info.tagShort) + "</span>"
+              : "";
+            if (info.tagKind === "swap") tagInner = '<span class="pill">' + tagInner + "</span>";
+            head += '<div class="day-head' + (isToday ? " today" : "") + '">' +
+              '<div class="dow">' + DOW_EN[date.getDay()] +
+              ' <span class="zh">' + DOW_ZH[date.getDay()] + "</span></div>" +
+              '<div class="date">' + fmtEn(date) + "</div>" +
+              '<span class="tag ' + info.tagKind + '">' + tagInner + "</span></div>";
+
+            body += '<div class="col ' + info.colKind + (isToday ? " today" : "") + '">';
+            info.classes.forEach(function (id) { body += blockHtml(id, date); });
+            body += "</div>";
+
+            if (info.span && !seenSpan[info.span]) {
+              seenSpan[info.span] = true;
+              notes.push(SPAN_NOTES[info.span]);
+            }
+            if (info.note)
+              notes.push("<b>" + fmtZh(date) + " " + DOW_ZH[date.getDay()] + "</b>：" + esc(info.note));
+          }
+          calHead.innerHTML = head;
+          cols.innerHTML = body;
+
+          if (notes.length) {
+            weekNotes.hidden = false;
+            weekNotes.innerHTML = "<ul>" + notes.map(function (n) {
+              return "<li>" + n + "</li>";
+            }).join("") + "</ul>";
+          } else {
+            weekNotes.hidden = true;
+            weekNotes.innerHTML = "";
+          }
+        }
+
+        function go(week) {
+          viewWeek = Math.min(Math.max(week, 0), TOTAL_WEEKS - 1);
+          render();
+        }
+        firstBtn.addEventListener("click", function () { go(0); });
+        prevBtn.addEventListener("click", function () { go(viewWeek - 1); });
+        nextBtn.addEventListener("click", function () { go(viewWeek + 1); });
+        lastBtn.addEventListener("click", function () { go(TOTAL_WEEKS - 1); });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowLeft") go(viewWeek - 1);
+          if (e.key === "ArrowRight") go(viewWeek + 1);
+        });
+
+        /* swipe left/right on the calendar to change week (phone) */
+        var cal = document.getElementById("cal");
+        var touchX = null, touchY = null;
+        cal.addEventListener("touchstart", function (e) {
+          touchX = e.changedTouches[0].clientX;
+          touchY = e.changedTouches[0].clientY;
+        }, { passive: true });
+        cal.addEventListener("touchend", function (e) {
+          if (touchX === null) return;
+          var dx = e.changedTouches[0].clientX - touchX;
+          var dy = e.changedTouches[0].clientY - touchY;
+          touchX = touchY = null;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5)
+            go(viewWeek + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+
+        /* ---------- legend ---------- */
+        var legendOrder = ["mth", "engl", "art", "fs", "pa", "lib"];
+        document.getElementById("legend").innerHTML = legendOrder.map(function (id) {
+          var c = COURSES[id];
+          return '<div class="item"><span class="dot" style="background:var(--d-' + id + ')"></span>' +
+            "<div><span class=\"code\">" + c.code + '</span><span class="name">' + esc(c.name) + "</span>" +
+            '<div class="when">' + c.days + " · " + c.time + "</div>" +
+            '<div class="where">' + esc(c.room) + "</div></div></div>";
+        }).join("");
+
+        /* ---------- important dates (click to jump) ---------- */
+        var DATES = [
+          { date: d(2027, 1, 28), tag: "last",  tagText: "开学",   text: "开学第一天（周四）：ART 100、FS 101" },
+          { date: d(2027, 2, 6),  tag: "off",   tagText: "没课",   text: "周六没课，PA 103 不上" },
+          { date: d(2027, 2, 12), tag: "off",   tagText: "关闭",   text: "学校关闭（周五，本来也没课）" },
+          { date: d(2027, 2, 15), tag: "off",   tagText: "关闭",   text: "学校关闭，周一没课" },
+          { date: d(2027, 3, 10), tag: "off",   tagText: "没课",   text: "周三没课" },
+          { date: d(2027, 3, 11), tag: "swap",  tagText: "调课",   text: "周四按周三课表：上 MTH 136、ENGL 112" },
+          { date: d(2027, 3, 30), tag: "swap",  tagText: "调课",   text: "周二按周一课表：上 MTH 136、ENGL 112" },
+          { date: d(2027, 4, 21), tag: "break", tagText: "春假",   text: "4月21日 – 4月29日 Spring Break，全部没课" },
+          { date: d(2027, 5, 17), tag: "off",   tagText: "没课",   text: "周一没课" },
+          { date: d(2027, 5, 20), tag: "last",  tagText: "结课",   text: "最后上课日（周四）" },
+          { date: d(2027, 5, 21), tag: "final", tagText: "考试",   text: "5月21日 – 5月27日期末考试周" }
+        ];
+        var datesEl = document.getElementById("dates");
+        datesEl.innerHTML = DATES.map(function (it, i) {
+          return '<button type="button" class="jump" data-i="' + i + '">' +
+            '<span class="d">' + fmtZh(it.date) + " " + DOW_ZH[it.date.getDay()] + "</span>" +
+            '<span class="tag ' + it.tag + '">' + it.tagText + "</span>" +
+            '<span class="t">' + esc(it.text) + "</span>" +
+            '<span class="go">查看那一周 ›</span></button>';
+        }).join("");
+        datesEl.addEventListener("click", function (e) {
+          var btn = e.target.closest(".jump");
+          if (!btn) return;
+          go(weekIndexOf(DATES[Number(btn.getAttribute("data-i"))].date));
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
